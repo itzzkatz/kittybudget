@@ -213,16 +213,6 @@ export default function SavingsJarVisual({ saved, target, percent, compact = fal
         ))}
         <rect x="52" y="26" width="76" height="7" rx="3.5" fill="#ffc2d9" stroke="#e26a9b" strokeWidth="1.2" />
 
-        {/* bow tied around the neck */}
-        <g className="kb-jar-bow">
-          <path d="M88 60 C78 50 62 50 62 60 C62 70 78 70 88 62 Z" fill="#ff5d8f" stroke="#d93d72" strokeWidth="1.2" />
-          <path d="M92 60 C102 50 118 50 118 60 C118 70 102 70 92 62 Z" fill="#ff5d8f" stroke="#d93d72" strokeWidth="1.2" />
-          <path d="M86 64 L78 78 L86 75 Z" fill="#ff7aa3" stroke="#d93d72" strokeWidth="1" />
-          <path d="M94 64 L102 78 L94 75 Z" fill="#ff7aa3" stroke="#d93d72" strokeWidth="1" />
-          <ellipse cx="90" cy="61" rx="5" ry="4.5" fill="#ff85aa" stroke="#d93d72" strokeWidth="1.2" />
-          <circle cx="88.5" cy="59.5" r="1.3" fill="#ffd6e6" />
-        </g>
-
         {/* goal reached sparkle crown */}
         {reached && (
           <g className="kb-jar-crown">
