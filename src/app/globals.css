@@ -2340,14 +2340,25 @@ body {
   100% { transform: skewX(-14deg) translateX(150px); opacity: 0; }
 }
 
-.kb-jar-crown {
-  transform-origin: 90px 20px;
-  animation: kb-jar-crown 2.2s ease-in-out infinite;
+.kb-jar-lid {
+  transition:
+    transform 560ms cubic-bezier(0.34, 1.45, 0.64, 1),
+    opacity 260ms ease;
 }
 
-@keyframes kb-jar-crown {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-2px); }
+.kb-jar-lid.is-open {
+  opacity: 0;
+  transform: translateY(-30px);
+  pointer-events: none;
+}
+
+.kb-jar-lid.is-closed {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.kb-jar-sparkles {
+  animation: kb-jar-twinkle 2.2s ease-in-out infinite;
 }
 
 .kb-jar-badge {
@@ -2471,7 +2482,8 @@ body {
   .kb-jar-fill,
   .kb-jar-empty-sparkles,
   .kb-jar-shimmer,
-  .kb-jar-crown {
+  .kb-jar-sparkles,
+  .kb-jar-lid {
     transition: none;
     animation: none;
   }

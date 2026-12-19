@@ -19,7 +19,8 @@ const INNER_H = INNER_BOTTOM - INNER_TOP;
 
 /**
  * Cute Sanrio-styled glass mason jar that fills with coins and bills as the
- * goal's saved amount grows toward its target.
+ * goal's saved amount grows toward its target. The jar stays open (no lid)
+ * until the goal is reached; at 100% the pastel lid drops on and seals it.
  */
 export default function SavingsJarVisual({ saved, target, percent, compact = false, label }: SavingsJarVisualProps) {
   const rawId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -41,8 +42,9 @@ export default function SavingsJarVisual({ saved, target, percent, compact = fal
       className={`kb-jar ${compact ? "kb-jar-compact" : ""} ${empty ? "is-empty" : ""} ${reached ? "is-reached" : ""}`}
       data-jar-fill={ratio.toFixed(3)}
       data-jar-empty={empty ? "true" : "false"}
+      data-jar-lid={reached ? "closed" : "open"}
       role="img"
-      aria-label={`${label ? label + " savings jar" : "Savings jar"}: ${pct}% filled${empty ? ", empty" : ""}${reached ? ", goal reached" : ""}`}
+      aria-label={`${label ? label + " savings jar" : "Savings jar"}: ${pct}% filled${empty ? ", empty" : ""}${reached ? ", goal reached, lid closed" : ", open"}`}
     >
       <svg viewBox="0 0 180 236" width="100%" height="100%" aria-hidden="true" focusable="false">
         <defs>
@@ -203,25 +205,31 @@ export default function SavingsJarVisual({ saved, target, percent, compact = fal
         })}
 
         {/* neck */}
-        <path d="M56 48 H124 V62 H56 Z" fill="#fbfdff" stroke="#d8c3d6" strokeWidth="2" />
+        <path d="M56 50 H124 V62 H56 Z" fill="#fbfdff" stroke="#d8c3d6" strokeWidth="2" />
 
-        {/* lid */}
-        <rect x="48" y="30" width="84" height="20" rx="6" fill={`url(${lid})`} stroke="#e26a9b" strokeWidth="1.6" />
-        <path d="M56 36 H124" stroke="#ffd6e6" strokeWidth="2.2" strokeLinecap="round" opacity="0.9" />
-        {[62, 76, 90, 104, 118].map((x) => (
-          <path key={x} d={`M${x} 41 V48`} stroke="#e26a9b" strokeWidth="1.2" opacity="0.55" strokeLinecap="round" />
-        ))}
-        <rect x="52" y="26" width="76" height="7" rx="3.5" fill="#ffc2d9" stroke="#e26a9b" strokeWidth="1.2" />
+        {/* open mouth: glass rim with the dark interior of the jar visible */}
+        <g className="kb-jar-mouth" data-jar-mouth="open">
+          <ellipse cx="90" cy="50" rx="35" ry="9" fill="#fbfdff" stroke="#d8c3d6" strokeWidth="2" />
+          <ellipse cx="90" cy="50.5" rx="29.5" ry="6.4" fill="#e4d3e2" />
+          <ellipse cx="90" cy="51.5" rx="26.5" ry="5" fill="#cdb6cb" opacity="0.75" />
+          <path d="M64 48.5 Q72 45.6 82 45.2" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" opacity="0.9" fill="none" />
+        </g>
 
-        {/* goal reached sparkle crown */}
+        {/* lid: hidden above the jar while the goal is in progress, drops on at 100% */}
+        <g className={`kb-jar-lid ${reached ? "is-closed" : "is-open"}`} aria-hidden="true">
+          <rect x="48" y="36" width="84" height="22" rx="6" fill={`url(${lid})`} stroke="#e26a9b" strokeWidth="1.6" />
+          <path d="M56 42 H124" stroke="#ffd6e6" strokeWidth="2.2" strokeLinecap="round" opacity="0.9" />
+          {[62, 76, 90, 104, 118].map((x) => (
+            <path key={x} d={`M${x} 47 V56`} stroke="#e26a9b" strokeWidth="1.2" opacity="0.55" strokeLinecap="round" />
+          ))}
+          <rect x="52" y="31" width="76" height="8" rx="4" fill="#ffc2d9" stroke="#e26a9b" strokeWidth="1.2" />
+        </g>
+
+        {/* goal reached sparkles (no crown) */}
         {reached && (
-          <g className="kb-jar-crown">
-            <path d="M70 22 L74 8 L83 17 L90 3 L97 17 L106 8 L110 22 Z" fill="#ffd75e" stroke="#d9a12a" strokeWidth="1.4" strokeLinejoin="round" />
-            <circle cx="74" cy="8" r="2" fill="#ff8fb5" />
-            <circle cx="90" cy="3.5" r="2.2" fill="#ff8fb5" />
-            <circle cx="106" cy="8" r="2" fill="#ff8fb5" />
-            <path d="M36 40 l1.8 4 4 1.8 -4 1.8 -1.8 4 -1.8 -4 -4 -1.8 4 -1.8z" fill="#ffd75e" />
-            <path d="M144 46 l1.8 4 4 1.8 -4 1.8 -1.8 4 -1.8 -4 -4 -1.8 4 -1.8z" fill="#ffd75e" />
+          <g className="kb-jar-sparkles">
+            <path d="M36 34 l1.8 4 4 1.8 -4 1.8 -1.8 4 -1.8 -4 -4 -1.8 4 -1.8z" fill="#ffd75e" />
+            <path d="M144 40 l1.8 4 4 1.8 -4 1.8 -1.8 4 -1.8 -4 -4 -1.8 4 -1.8z" fill="#ffd75e" />
           </g>
         )}
       </svg>
