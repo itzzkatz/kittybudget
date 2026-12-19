@@ -1,6 +1,7 @@
 "use client";
 
-import { BowIcon, HeartIcon, RibbonDivider, StarIcon } from "@/components/sanrio-icons";
+import { BowIcon, HeartIcon, StarIcon } from "@/components/sanrio-icons";
+import { useToast } from "@/components/toast";
 import SavingsJarVisual from "@/components/savings-jar";
 import type {
   BuilderBudgetStatus,
@@ -10,6 +11,7 @@ import type {
   GoalAccent,
 } from "@/lib/builder/store";
 import {
+  useEffect,
   useState,
   type FormEvent,
   type PointerEvent as ReactPointerEvent,
@@ -59,6 +61,16 @@ type BuilderCanvasProps = {
   onToggleWidgetCollapse: (id: BuilderCardId) => void;
 };
 
+function useEscapeKey(onClose: () => void) {
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+}
+
 export default function BuilderCanvas({
   state,
   busy,
@@ -76,6 +88,7 @@ export default function BuilderCanvas({
   const [newNoteText, setNewNoteText] = useState("");
   const [newNoteTag, setNewNoteTag] = useState("");
 
+  const { toast } = useToast();
   const [draggingWidget, setDraggingWidget] = useState<BuilderCardId | null>(null);
   const [dropTargetWidget, setDropTargetWidget] = useState<BuilderCardId | null>(null);
   const [draggingGoal, setDraggingGoal] = useState<string | null>(null);
@@ -239,7 +252,7 @@ export default function BuilderCanvas({
             {opts.extraActions}
             <button
               type="button"
-              className="kb-icon-btn"
+              className="kb-icon-btn kb-span-btn"
               onClick={() => onToggleWidgetSpan(id)}
               title={span === 2 ? "Switch to half width" : "Expand to full width"}
               aria-label={`Toggle ${opts.title} width`}
@@ -324,14 +337,26 @@ export default function BuilderCanvas({
                   aria-label={"Amount to add to or withdraw from " + g.name}
                   value={customGoal[g.id] ?? ""}
                   onChange={(e) => setCustomGoal((c) => ({ ...c, [g.id]: e.target.value }))}
+                  onKeyDown={async (e) => {
+                    if (e.key === "Enter" && !busy && Number(customGoal[g.id]) > 0) {
+                      e.preventDefault();
+                      const amt = Number(customGoal[g.id]);
+                      if (await onAction({ action: "contribute_to_goal", goal: g.id, amount: amt })) {
+                        setCustomGoal((c) => ({ ...c, [g.id]: "" }));
+                        toast(`Added ${usd(amt)} to ${g.name}`);
+                      }
+                    }
+                  }}
                 />
                 <button
                   type="button"
                   className="kb-chip"
                   disabled={busy || !(Number(customGoal[g.id]) > 0)}
                   onClick={async () => {
-                    if (await onAction({ action: "contribute_to_goal", goal: g.id, amount: Number(customGoal[g.id]) })) {
+                    const amt = Number(customGoal[g.id]);
+                    if (await onAction({ action: "contribute_to_goal", goal: g.id, amount: amt })) {
                       setCustomGoal((c) => ({ ...c, [g.id]: "" }));
+                      toast(`Added ${usd(amt)} to ${g.name}`);
                     }
                   }}
                 >
@@ -343,9 +368,11 @@ export default function BuilderCanvas({
                   disabled={busy || !(Number(customGoal[g.id]) > 0) || g.saved <= 0}
                   title="Withdraw the entered amount from this jar"
                   onClick={async () => {
-                    const next = Math.max(0, Math.round((g.saved - Number(customGoal[g.id])) * 100) / 100);
+                    const amt = Number(customGoal[g.id]);
+                    const next = Math.max(0, Math.round((g.saved - amt) * 100) / 100);
                     if (await onAction({ action: "update_goal", id: g.id, saved: next })) {
                       setCustomGoal((c) => ({ ...c, [g.id]: "" }));
+                      toast(`Withdrew ${usd(Math.min(amt, g.saved))} from ${g.name}`, "info");
                     }
                   }}
                 >
@@ -754,8 +781,6 @@ export default function BuilderCanvas({
 
       {error && <div className="kb-error">{error}</div>}
 
-      <RibbonDivider />
-
       <div className="kb-widget-grid" aria-label="Custom builder live cards">
         {widgets.map((cfg) => renderWidget(cfg))}
       </div>
@@ -768,9 +793,15 @@ export default function BuilderCanvas({
           onClose={() => setGoalModal(null)}
           onSubmit={async (payload) => {
             if (goalModal.mode === "create") {
-              if (await onAction({ action: "create_goal", ...payload })) setGoalModal(null);
+              if (await onAction({ action: "create_goal", ...payload })) {
+                setGoalModal(null);
+                toast(`Created savings jar: ${payload.name}`);
+              }
             } else {
-              if (await onAction({ action: "update_goal", id: goalModal.goal.id, ...payload })) setGoalModal(null);
+              if (await onAction({ action: "update_goal", id: goalModal.goal.id, ...payload })) {
+                setGoalModal(null);
+                toast(`Updated ${payload.name}`);
+              }
             }
           }}
         />
@@ -783,7 +814,10 @@ export default function BuilderCanvas({
           busy={busy}
           onClose={() => setBudgetModal(null)}
           onSubmit={async (payload) => {
-            if (await onAction({ action: "upsert_budget", ...payload })) setBudgetModal(null);
+            if (await onAction({ action: "upsert_budget", ...payload })) {
+              setBudgetModal(null);
+              toast(`Saved budget: ${payload.category}`);
+            }
           }}
         />
       )}
@@ -794,7 +828,10 @@ export default function BuilderCanvas({
           busy={busy}
           onClose={() => setShowTxModal(false)}
           onSubmit={async (payload) => {
-            if (await onAction({ action: "add_transaction", ...payload })) setShowTxModal(false);
+            if (await onAction({ action: "add_transaction", ...payload })) {
+              setShowTxModal(false);
+              toast(`Added ${payload.type === "income" ? "+" : ""}${usd(payload.amount)} · ${payload.description}`);
+            }
           }}
         />
       )}
@@ -834,6 +871,7 @@ function GoalModal({
   const [accent] = useState<GoalAccent>(initial?.accent ?? "pink");
   const [targetDate, setTargetDate] = useState(initial?.targetDate ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
+  useEscapeKey(onClose);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -896,6 +934,7 @@ function BudgetModal({
   const [category, setCategory] = useState(initial?.category ?? "");
   const [limit, setLimit] = useState(initial ? String(initial.limit) : "");
   const [spent, setSpent] = useState(initial ? String(initial.spent) : "0");
+  useEscapeKey(onClose);
 
   return (
     <div className="kb-modal-backdrop" onClick={onClose}>
@@ -946,6 +985,7 @@ function TransactionModal({
   onSubmit: (payload: { description: string; amount: number; category: string; type: "income" | "expense"; date: string }) => Promise<void>;
 }) {
   const today = new Date().toISOString().slice(0, 10);
+  useEscapeKey(onClose);
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState(categories[0] ?? "General");

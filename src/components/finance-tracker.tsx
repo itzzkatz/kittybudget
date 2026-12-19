@@ -1,6 +1,7 @@
 "use client";
 
-import { BowIcon, HeartIcon, RibbonDivider, StarIcon } from "@/components/sanrio-icons";
+import { BowIcon, HeartIcon, StarIcon } from "@/components/sanrio-icons";
+import { useToast } from "@/components/toast";
 import SavingsJarVisual from "@/components/savings-jar";
 import { goalIdFromCardId, isGoalCardId, type WidgetId } from "@/lib/layout-prefs";
 import {
@@ -131,6 +132,16 @@ type FinanceTrackerProps = {
   onGoalsLoaded?: (goalIds: string[]) => void;
 };
 
+function useEscapeKey(onClose: () => void) {
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+}
+
 export default function FinanceTracker({
   refreshKey,
   widgetOrder,
@@ -142,6 +153,7 @@ export default function FinanceTracker({
   onRemoveWidget,
   onGoalsLoaded,
 }: FinanceTrackerProps) {
+  const { toast } = useToast();
   const [state, setState] = useState<FinanceState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>("all");
@@ -348,7 +360,7 @@ export default function FinanceTracker({
             {opts.extraActions}
             <button
               type="button"
-              className="kb-icon-btn"
+              className="kb-icon-btn kb-span-btn"
               onClick={() => onToggleWidgetSpan(id)}
               title={span === 2 ? "Switch to compact half-width" : "Expand to full width"}
               aria-label={`Toggle ${opts.title} width`}
@@ -430,14 +442,26 @@ export default function FinanceTracker({
                   aria-label={"Amount to add to or withdraw from " + g.name}
                   value={customGoal[g.id] ?? ""}
                   onChange={(e) => setCustomGoal((c) => ({ ...c, [g.id]: e.target.value }))}
+                  onKeyDown={async (e) => {
+                    if (e.key === "Enter" && !busy && Number(customGoal[g.id]) > 0) {
+                      e.preventDefault();
+                      const amt = Number(customGoal[g.id]);
+                      if (await act({ action: "contribute_to_goal", goal: g.id, amount: amt })) {
+                        setCustomGoal((c) => ({ ...c, [g.id]: "" }));
+                        toast(`Added ${usd(amt)} to ${g.name}`);
+                      }
+                    }
+                  }}
                 />
                 <button
                   type="button"
                   className="kb-chip"
                   disabled={busy || !(Number(customGoal[g.id]) > 0)}
                   onClick={async () => {
-                    if (await act({ action: "contribute_to_goal", goal: g.id, amount: Number(customGoal[g.id]) })) {
+                    const amt = Number(customGoal[g.id]);
+                    if (await act({ action: "contribute_to_goal", goal: g.id, amount: amt })) {
                       setCustomGoal((c) => ({ ...c, [g.id]: "" }));
+                      toast(`Added ${usd(amt)} to ${g.name}`);
                     }
                   }}
                 >
@@ -449,9 +473,11 @@ export default function FinanceTracker({
                   disabled={busy || !(Number(customGoal[g.id]) > 0) || g.saved <= 0}
                   title="Withdraw the entered amount from this jar"
                   onClick={async () => {
-                    const next = Math.max(0, Math.round((g.saved - Number(customGoal[g.id])) * 100) / 100);
+                    const amt = Number(customGoal[g.id]);
+                    const next = Math.max(0, Math.round((g.saved - amt) * 100) / 100);
                     if (await act({ action: "update_goal", id: g.id, saved: next })) {
                       setCustomGoal((c) => ({ ...c, [g.id]: "" }));
+                      toast(`Withdrew ${usd(Math.min(amt, g.saved))} from ${g.name}`, "info");
                     }
                   }}
                 >
@@ -613,14 +639,26 @@ export default function FinanceTracker({
                         aria-label={`Custom contribution to ${g.name}`}
                         value={customGoal[g.id] ?? ""}
                         onChange={(e) => setCustomGoal((c) => ({ ...c, [g.id]: e.target.value }))}
+                        onKeyDown={async (e) => {
+                          if (e.key === "Enter" && !busy && Number(customGoal[g.id]) > 0) {
+                            e.preventDefault();
+                            const amt = Number(customGoal[g.id]);
+                            if (await act({ action: "contribute_to_goal", goal: g.id, amount: amt })) {
+                              setCustomGoal((c) => ({ ...c, [g.id]: "" }));
+                              toast(`Added ${usd(amt)} to ${g.name}`);
+                            }
+                          }
+                        }}
                       />
                       <button
                         type="button"
                         className="kb-chip"
                         disabled={busy || !(Number(customGoal[g.id]) > 0)}
                         onClick={async () => {
-                          if (await act({ action: "contribute_to_goal", goal: g.id, amount: Number(customGoal[g.id]) })) {
+                          const amt = Number(customGoal[g.id]);
+                          if (await act({ action: "contribute_to_goal", goal: g.id, amount: amt })) {
                             setCustomGoal((c) => ({ ...c, [g.id]: "" }));
+                            toast(`Added ${usd(amt)} to ${g.name}`);
                           }
                         }}
                       >
@@ -697,7 +735,11 @@ export default function FinanceTracker({
                         title="Delete transaction"
                         aria-label={`Delete ${t.description}`}
                         disabled={busy}
-                        onClick={() => void act({ action: "delete_transaction", id: t.id })}
+                        onClick={async () => {
+                          if (await act({ action: "delete_transaction", id: t.id })) {
+                            toast(`Deleted "${t.description}"`, "info");
+                          }
+                        }}
                       >
                         ×
                       </button>
@@ -728,25 +770,31 @@ export default function FinanceTracker({
     <section className="kb-tracker" aria-label="Finance tracker">
       <header className="kb-tracker-header">
         <div className="kb-brand">
-          <BowIcon size={34} />
-          <div>
-            <h1>KittyBudget</h1>
-            <p>Your Sanrio-sweet personal finance tracker · {monthLabel}</p>
-          </div>
+          <span className="kb-period-pill">{monthLabel}</span>
+          <p className="kb-toolbar-sub">Personal finance overview</p>
         </div>
         <div className="kb-header-actions">
-          <button type="button" className="kb-btn kb-btn-ghost" onClick={() => void load()} title="Refresh">
+          <button
+            type="button"
+            className="kb-btn kb-btn-ghost"
+            onClick={async () => {
+              await load();
+              toast("Tracker refreshed", "info");
+            }}
+            title="Refresh data"
+          >
             ↻ Refresh
           </button>
+          <button type="button" className="kb-btn kb-btn-secondary" onClick={() => setGoalModal({ mode: "create" })}>
+            + New Goal
+          </button>
           <button type="button" className="kb-btn kb-btn-primary" onClick={() => setShowAddTx(true)}>
-            + Add transaction
+            + Add Transaction
           </button>
         </div>
       </header>
 
       {error && <div className="kb-error">{error}</div>}
-
-      <RibbonDivider />
 
       <div className="kb-widget-grid" aria-label="Customizable finance live cards">
         {widgetOrder.map((id) => renderWidget(id))}
@@ -758,7 +806,10 @@ export default function FinanceTracker({
           busy={busy}
           onClose={() => setShowAddTx(false)}
           onSubmit={async (payload) => {
-            if (await act({ action: "add_transaction", ...payload })) setShowAddTx(false);
+            if (await act({ action: "add_transaction", ...payload })) {
+              setShowAddTx(false);
+              toast(`Added ${payload.type === "income" ? "+" : ""}${usd(payload.amount)} · ${payload.description}`);
+            }
           }}
         />
       )}
@@ -771,9 +822,15 @@ export default function FinanceTracker({
           onClose={() => setGoalModal(null)}
           onSubmit={async (payload) => {
             if (goalModal.mode === "create") {
-              if (await act({ action: "add_goal", ...payload })) setGoalModal(null);
+              if (await act({ action: "add_goal", ...payload })) {
+                setGoalModal(null);
+                toast(`Created savings jar: ${payload.name}`);
+              }
             } else {
-              if (await act({ action: "update_goal", id: goalModal.goal.id, ...payload })) setGoalModal(null);
+              if (await act({ action: "update_goal", id: goalModal.goal.id, ...payload })) {
+                setGoalModal(null);
+                toast(`Updated ${payload.name}`);
+              }
             }
           }}
         />
@@ -821,6 +878,7 @@ function GoalModal({
   const [accent] = useState<GoalAccent>(initial?.accent ?? "pink");
   const [targetDate, setTargetDate] = useState(initial?.targetDate ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
+  useEscapeKey(onClose);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -938,6 +996,7 @@ function AddTransactionModal({
   onSubmit: (payload: { description: string; amount: number; category: string; type: "income" | "expense"; date: string }) => Promise<void>;
 }) {
   const today = new Date().toISOString().slice(0, 10);
+  useEscapeKey(onClose);
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState(categories[0] ?? "Dining & Boba");

@@ -3,6 +3,7 @@
 import BuilderCanvas from "@/components/builder-canvas";
 import BuilderChat from "@/components/builder-chat";
 import { BowIcon } from "@/components/sanrio-icons";
+import { useToast } from "@/components/toast";
 import type { BuilderCardId, BuilderWorkspaceState } from "@/lib/builder/store";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
@@ -63,6 +64,7 @@ function writeLocalSnapshot(state: BuilderWorkspaceState) {
 }
 
 export default function BuilderWorkspaceView() {
+  const { toast } = useToast();
   const [wsId, setWsId] = useState<string>("");
   const [state, setState] = useState<BuilderWorkspaceState | null>(null);
   const [view, setView] = useState<ViewMode>("split");
@@ -198,9 +200,10 @@ export default function BuilderWorkspaceView() {
     void postAction({ action: "configure_layout", swapped: next });
   }, [swapped, postAction]);
 
-  const clearCanvas = useCallback(() => {
-    void postAction({ action: "clear_workspace" });
-  }, [postAction]);
+  const clearCanvas = useCallback(async () => {
+    const ok = await postAction({ action: "clear_workspace" });
+    if (ok) toast("Canvas cleared", "info");
+  }, [postAction, toast]);
 
   const onSplitterPointerDown = useCallback(
     (e: PointerEvent<HTMLDivElement>) => {

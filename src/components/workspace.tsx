@@ -3,6 +3,7 @@
 import CloudChat from "@/components/cloud-chat";
 import FinanceTracker from "@/components/finance-tracker";
 import { BowIcon } from "@/components/sanrio-icons";
+import { useToast } from "@/components/toast";
 import {
   DEFAULT_LAYOUT,
   clampSplit,
@@ -18,6 +19,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 export default function Workspace() {
+  const { toast } = useToast();
   const [layout, setLayout] = useState<WorkspaceLayout>(DEFAULT_LAYOUT);
   const [hydrated, setHydrated] = useState(false);
   const [isDraggingSplit, setIsDraggingSplit] = useState(false);
@@ -47,7 +49,8 @@ export default function Workspace() {
   const resetLayout = useCallback(() => {
     setLayout(DEFAULT_LAYOUT);
     saveLayout(DEFAULT_LAYOUT);
-  }, []);
+    toast("Layout restored to default", "info");
+  }, [toast]);
 
   const onReorderWidgets = useCallback((widgetOrder: WidgetId[]) => {
     setLayout((prev) => ({ ...prev, widgetOrder }));
