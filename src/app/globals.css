@@ -3623,3 +3623,160 @@ body {
     touch-action: none;
   }
 }
+
+/* ---------- Mobile: keep modal forms and live cards inside the phone screen ---------- */
+/* Modal fields are flex children; with the default min-width: auto they cannot shrink
+   below the input's intrinsic width (about 20 characters, wider at the 16px touch font),
+   so two-column .kb-field-row rows grew past the modal and off the right edge. */
+.kb-modal {
+  min-width: 0;
+  max-width: min(440px, 100%);
+}
+
+.kb-modal .kb-field,
+.kb-field-row > * {
+  min-width: 0;
+}
+
+.kb-modal .kb-input,
+.kb-modal input,
+.kb-modal select,
+.kb-modal textarea {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .kb-modal-backdrop {
+    padding: 12px;
+    align-items: flex-start;
+    overflow-y: auto;
+    /* Follow the visible area when the on-screen keyboard shrinks it. */
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .kb-modal {
+    margin-block: auto;
+    padding: 18px 16px;
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* Two columns are too cramped on phones: stack each field row. */
+  .kb-field-row {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Live card headers: keep the title and meta readable; controls wrap to their own line. */
+  .kb-widget-title-group {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    row-gap: 2px;
+    /* Don't shrink under the title + meta; let the controls wrap to the next line instead. */
+    min-width: min-content;
+    max-width: 100%;
+  }
+
+  .kb-widget-heading {
+    flex-shrink: 0;
+    max-width: 100%;
+  }
+
+  .kb-widget-heading > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .kb-widget-meta {
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  /* Transactions: lay each row out as a small stack so Date, Description, Category,
+     Amount and delete all fit inside the card instead of hiding Amount and the
+     delete buttons behind a sideways scroll.
+       Dec 17  Rideshare to the studio        -$18.60  x
+               (Transport)                                      */
+  .kb-table-wrap {
+    overflow-x: hidden;
+  }
+
+  .kb-table,
+  .kb-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .kb-table thead {
+    display: none;
+  }
+
+  .kb-table tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "date desc amount del"
+      "date cat  amount del";
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 4px;
+    padding: 9px 8px 9px 10px;
+    border-bottom: 1px solid rgba(218, 128, 166, 0.12);
+  }
+
+  .kb-table tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .kb-table tbody td {
+    display: block;
+    padding: 0;
+    border-bottom: none;
+    min-width: 0;
+  }
+
+  .kb-table tbody td:nth-child(1) {
+    grid-area: date;
+    align-self: start;
+    padding-top: 1px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .kb-table tbody td:nth-child(2) {
+    grid-area: desc;
+    overflow-wrap: break-word;
+  }
+
+  .kb-table tbody td:nth-child(3) {
+    grid-area: cat;
+    justify-self: start;
+  }
+
+  .kb-table tbody td:nth-child(4) {
+    grid-area: amount;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .kb-table tbody td:nth-child(5) {
+    grid-area: del;
+  }
+
+  .kb-table .kb-tag {
+    max-width: 100%;
+  }
+
+  /* Empty-state rows are a single cell spanning every column. */
+  .kb-table tbody td[colspan] {
+    grid-column: 1 / -1;
+    white-space: normal;
+    text-align: center;
+    font-size: inherit;
+  }
+}
